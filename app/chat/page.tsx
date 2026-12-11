@@ -886,6 +886,7 @@ export default function ChatPage() {
   const [userPhotos, setUserPhotos] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (authLoading || !user) return;
     const unsub = onSnapshot(
       collection(db, 'users'),
       (snapshot) => {
@@ -902,7 +903,7 @@ export default function ChatPage() {
       (err) => console.warn('Erro ao escutar fotos de perfil de usuários:', err)
     );
     return () => unsub();
-  }, []);
+  }, [user, authLoading]);
 
   // --- ESTADO DO CHAT PRIVADO ---
   const [privateChatsList, setPrivateChatsList] = useState<PrivateChatDoc[]>(() => loadLocalPrivateChats());
@@ -1362,9 +1363,9 @@ export default function ChatPage() {
 
   // Limpeza automática de mensagens antigas do grupo ao entrar (máximo 20 recentes)
   useEffect(() => {
-    if (!user) return;
+    if (authLoading || !user) return;
     void pruneOldGroupMessages(db, MAX_CHAT_MESSAGES);
-  }, [user]);
+  }, [user, authLoading]);
 
   // Desafixar comunicado pelo Administrador diretamente do chat
   const handleUnpinChatMessage = async (e?: React.MouseEvent) => {
@@ -1418,7 +1419,7 @@ export default function ChatPage() {
 
   // 2. PRESENÇA REAL (taprise_presence)
   useEffect(() => {
-    if (!user) return;
+    if (authLoading || !user) return;
     let heartbeatInterval: NodeJS.Timeout;
     let unsubscribePresence: () => void = () => {};
     const myUid = user.uid;
@@ -1447,20 +1448,26 @@ export default function ChatPage() {
       heartbeatInterval = setInterval(updatePresence, 30000);
 
       const colPresence = collection(db, 'taprise_presence');
-      unsubscribePresence = onSnapshot(colPresence, (snapshot) => {
-        const now = Date.now();
-        let activeCount = 0;
-        snapshot.forEach((docSnap) => {
-          const d = docSnap.data();
-          const lastSeenMs = d.lastSeen?.toMillis
-            ? d.lastSeen.toMillis()
-            : (d.lastSeen?.seconds ? d.lastSeen.seconds * 1000 : 0);
-          if (now - lastSeenMs < 120000 || docSnap.id === myUid) {
-            activeCount++;
-          }
-        });
-        setOnlineCount(Math.max(1, activeCount));
-      });
+      unsubscribePresence = onSnapshot(
+        colPresence,
+        (snapshot) => {
+          const now = Date.now();
+          let activeCount = 0;
+          snapshot.forEach((docSnap) => {
+            const d = docSnap.data();
+            const lastSeenMs = d.lastSeen?.toMillis
+              ? d.lastSeen.toMillis()
+              : (d.lastSeen?.seconds ? d.lastSeen.seconds * 1000 : 0);
+            if (now - lastSeenMs < 120000 || docSnap.id === myUid) {
+              activeCount++;
+            }
+          });
+          setOnlineCount(Math.max(1, activeCount));
+        },
+        (err) => {
+          console.warn('Erro ao escutar presença do chat:', err);
+        }
+      );
     }, 600);
 
     return () => {
@@ -1469,33 +1476,39 @@ export default function ChatPage() {
       unsubscribePresence();
       deleteDoc(presenceRef).catch(() => {});
     };
-  }, [user, userProfile]);
+  }, [user, userProfile, authLoading]);
 
   // 3. DIGITANDO NO GRUPO (taprise_typing)
   useEffect(() => {
-    if (!user) return;
+    if (authLoading || !user) return;
     const typingCol = collection(db, 'taprise_typing');
-    const unsubscribeTyping = onSnapshot(typingCol, (snapshot) => {
-      const now = Date.now();
-      const currentTypers: string[] = [];
+    const unsubscribeTyping = onSnapshot(
+      typingCol,
+      (snapshot) => {
+        const now = Date.now();
+        const currentTypers: string[] = [];
 
-      snapshot.forEach((docSnap) => {
-        const d = docSnap.data();
-        if (d.uid === user.uid) return;
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d.uid === user.uid) return;
 
-        const ts = d.timestamp?.toMillis
-          ? d.timestamp.toMillis()
-          : (d.timestamp?.seconds ? d.timestamp.seconds * 1000 : 0);
+          const ts = d.timestamp?.toMillis
+            ? d.timestamp.toMillis()
+            : (d.timestamp?.seconds ? d.timestamp.seconds * 1000 : 0);
 
-        if (now - ts < 6000 || !ts) {
-          if (d.displayName) {
-            currentTypers.push(d.displayName);
+          if (now - ts < 6000 || !ts) {
+            if (d.displayName) {
+              currentTypers.push(d.displayName);
+            }
           }
-        }
-      });
+        });
 
-      setTypingUsers(currentTypers);
-    });
+        setTypingUsers(currentTypers);
+      },
+      (err) => {
+        console.warn('Erro ao escutar digitação do chat:', err);
+      }
+    );
 
     return () => {
       unsubscribeTyping();
@@ -1503,11 +1516,11 @@ export default function ChatPage() {
         deleteDoc(doc(db, 'taprise_typing', user.uid)).catch(() => {});
       }
     };
-  }, [user]);
+  }, [user, authLoading]);
 
   // 4. CHAT PRIVADO: LISTENER DE CONVERSAS E BADGE DE NÃO LIDAS
   useEffect(() => {
-    if (!user) return;
+    if (authLoading || !user) return;
 
     if (isAdmin) {
       // ADMIN: escuta todas as conversas privadas de `private_chats`
@@ -1580,7 +1593,7 @@ export default function ChatPage() {
 
       return () => unsub();
     }
-  }, [user, isAdmin, unreadPrivateCount]);
+  }, [user, authLoading, isAdmin, unreadPrivateCount]);
 
   // Marca mount inicial para não tocar som na abertura da página
   useEffect(() => {
@@ -1626,7 +1639,7 @@ export default function ChatPage() {
   const activePrivateTargetUid = isAdmin ? adminSelectedUserId : user?.uid;
 
   useEffect(() => {
-    if (!user || !activePrivateTargetUid) {
+    if (authLoading || !user || !activePrivateTargetUid) {
       return;
     }
 
@@ -1700,7 +1713,7 @@ export default function ChatPage() {
       unsub();
       setPrivateMessages([]);
     };
-  }, [user, activePrivateTargetUid, isAdmin, activeSegment]);
+  }, [user, authLoading, activePrivateTargetUid, isAdmin, activeSegment]);
 
   // Cooldown countdown
   useEffect(() => {

@@ -266,40 +266,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Quando o admin adiciona saldo no painel (/admin), reflete no usuário em tempo real!
         try {
           const userDocRef = doc(db, 'users', currentUser.uid);
-          unsubscribeDoc = onSnapshot(userDocRef, (snap) => {
-            if (snap.exists() && isMounted) {
-              const data = snap.data();
-              const latestBalance = typeof data.balance === 'number'
-                ? data.balance
-                : (typeof data.saldoVirtual === 'number' ? data.saldoVirtual : 0.0);
+          unsubscribeDoc = onSnapshot(
+            userDocRef,
+            (snap) => {
+              if (snap.exists() && isMounted) {
+                const data = snap.data();
+                const latestBalance = typeof data.balance === 'number'
+                  ? data.balance
+                  : (typeof data.saldoVirtual === 'number' ? data.saldoVirtual : 0.0);
 
-              setUserProfile((prev) => {
-                const updated: UserProfile = {
-                  uid: currentUser.uid,
-                  nome: data.nome || prev?.nome || 'Investidor TapRise',
-                  email: data.email || prev?.email || currentUser.email || '',
-                  idade: typeof data.idade === 'number' ? data.idade : (prev?.idade || 21),
-                  provincia: data.provincia || prev?.provincia || 'Maputo Cidade',
-                  saldoVirtual: latestBalance,
-                  balance: latestBalance,
-                  patrimonioTotal: typeof data.patrimonioTotal === 'number' ? data.patrimonioTotal : latestBalance,
-                  lastClaimDate: data.lastClaimDate || prev?.lastClaimDate || '',
-                  inviteCode: data.inviteCode || prev?.inviteCode || '',
-                  invitedBy: data.invitedBy || prev?.invitedBy || '',
-                  invitedByCode: data.invitedByCode || prev?.invitedByCode || '',
-                  commissionPaid: typeof data.commissionPaid === 'boolean' ? data.commissionPaid : (prev?.commissionPaid || false),
-                  totalComissoes: typeof data.totalComissoes === 'number' ? data.totalComissoes : (prev?.totalComissoes || 0),
-                  indicadosCount: typeof data.indicadosCount === 'number' ? data.indicadosCount : (prev?.indicadosCount || 0),
-                  fotoPerfil: data.fotoPerfil || data.photoURL || prev?.fotoPerfil || '',
-                  photoURL: data.photoURL || data.fotoPerfil || prev?.photoURL || '',
-                  criadoEm: data.criadoEm || prev?.criadoEm,
-                  atualizadoEm: data.atualizadoEm || prev?.atualizadoEm
-                };
-                saveCachedProfile(updated);
-                return updated;
-              });
+                setUserProfile((prev) => {
+                  const updated: UserProfile = {
+                    uid: currentUser.uid,
+                    nome: data.nome || prev?.nome || 'Investidor TapRise',
+                    email: data.email || prev?.email || currentUser.email || '',
+                    idade: typeof data.idade === 'number' ? data.idade : (prev?.idade || 21),
+                    provincia: data.provincia || prev?.provincia || 'Maputo Cidade',
+                    saldoVirtual: latestBalance,
+                    balance: latestBalance,
+                    patrimonioTotal: typeof data.patrimonioTotal === 'number' ? data.patrimonioTotal : latestBalance,
+                    lastClaimDate: data.lastClaimDate || prev?.lastClaimDate || '',
+                    inviteCode: data.inviteCode || prev?.inviteCode || '',
+                    invitedBy: data.invitedBy || prev?.invitedBy || '',
+                    invitedByCode: data.invitedByCode || prev?.invitedByCode || '',
+                    commissionPaid: typeof data.commissionPaid === 'boolean' ? data.commissionPaid : (prev?.commissionPaid || false),
+                    totalComissoes: typeof data.totalComissoes === 'number' ? data.totalComissoes : (prev?.totalComissoes || 0),
+                    indicadosCount: typeof data.indicadosCount === 'number' ? data.indicadosCount : (prev?.indicadosCount || 0),
+                    fotoPerfil: data.fotoPerfil || data.photoURL || prev?.fotoPerfil || '',
+                    photoURL: data.photoURL || data.fotoPerfil || prev?.photoURL || '',
+                    criadoEm: data.criadoEm || prev?.criadoEm,
+                    atualizadoEm: data.atualizadoEm || prev?.atualizadoEm
+                  };
+                  saveCachedProfile(updated);
+                  return updated;
+                });
+              }
+            },
+            (err) => {
+              console.warn('Erro no listener em tempo real do perfil:', err);
             }
-          });
+          );
         } catch (e) {
           console.warn('Erro ao ligar listener em tempo real do perfil:', e);
         }
@@ -577,9 +583,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // LOGOUT
   const logout = async () => {
     try {
-      await signOut(auth);
       setUser(null);
       setUserProfile(null);
+      await signOut(auth);
     } catch (err) {
       console.error('Erro ao terminar sessão:', err);
     }

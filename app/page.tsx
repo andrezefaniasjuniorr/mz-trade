@@ -1067,6 +1067,7 @@ export default function Home() {
 
   // Monitorização de mensagens não lidas e notificações em tempo real
   useEffect(() => {
+    if (authLoading || !user) return;
     let isInitialMount = true;
     const messagesRef = collection(db, 'taprise_group_messages');
     const q = query(messagesRef, orderBy('createdAt', 'desc'), limit(20));
@@ -1159,7 +1160,7 @@ export default function Home() {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('focus', handleSync);
     };
-  }, [user?.uid, showToast]);
+  }, [user, authLoading, showToast]);
 
   const selectedAsset = useMemo(() => {
     return commodities.find((c) => c.id === selectedAssetId) || commodities[0];
@@ -1396,7 +1397,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!user?.uid) return;
+    if (authLoading || !user?.uid) return;
 
     const txRef = collection(db, 'transactions');
     const qTx = query(txRef, limit(100));
@@ -1456,7 +1457,7 @@ export default function Home() {
       unsubW();
       unsubComm();
     };
-  }, [user?.uid, user?.email]);
+  }, [user?.uid, user?.email, authLoading]);
 
   useEffect(() => {
     initAnalytics();
