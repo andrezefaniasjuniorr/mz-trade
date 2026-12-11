@@ -18,7 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { db } from '@/src/firebase';
 import {
   doc,
-  updateDoc,
+  setDoc,
   addDoc,
   collection,
   serverTimestamp
@@ -343,7 +343,7 @@ export default function Janela21hTerminal({ dailyConfig, onOrderExecuted }: Jane
         updatePayload.lastClaimDate = todayMaputoStr;
       }
 
-      await updateDoc(userRef, updatePayload);
+      await setDoc(userRef, updatePayload, { merge: true });
 
       await addDoc(collection(db, 'transactions'), {
         uid: user.uid,
@@ -382,10 +382,15 @@ export default function Janela21hTerminal({ dailyConfig, onOrderExecuted }: Jane
       });
     } catch (err: any) {
       console.error('Erro na ordem:', err);
+      const isPermissionError =
+        err?.code === 'permission-denied' ||
+        String(err?.message || '').toLowerCase().includes('missing or insufficient permissions');
       setModalNotice({
         isOpen: true,
-        title: 'Falha na Ordem',
-        description: `Falha ao processar a ordem: ${err.message || 'Erro de conexão'}`,
+        title: isPermissionError ? 'Permissão Negada no Firebase' : 'Falha na Ordem',
+        description: isPermissionError
+          ? 'As regras do Firestore no projeto mz-trader estão a bloquear esta operação. Publique as regras do ficheiro firestore.rules na Consola do Firebase.'
+          : `Falha ao processar a ordem: ${err.message || 'Erro de conexão'}`,
         variant: 'danger'
       });
     } finally {
